@@ -67,3 +67,31 @@ This document tracks the prompts given to the AI coding agent (Codex), the ratio
 - `dotnet test`: **25 passed** (added Sample 3, duplicate, and competition tests; updated only the two baseline expectations that relied on many-to-many matching).
 - `dotnet run --project src/MedLogChecker`: Sample 1 output remains exact.
 - **Complexity & behavior:** `O(N log N)` time, `O(N)` space; favors chronology over closest distance and preserves input order on equal timestamps.
+
+---
+
+## Prompt 3 — Blazor WebAssembly Security & Code Review (Part B)
+
+**Context / Prerequisites:** Part A (Baseline + Stretch) committed with 25 passing tests.
+
+### Prompt
+> Read `AGENTS.md`.
+>
+> Create `docs/02-blazor-code-review.md` reviewing the Part B Blazor WebAssembly component (`@page "/residents/{ResidentId}/med-alerts"`).
+> Categorize every issue into:
+> 1. Critical Security & Privacy (exposed API key in WASM client, PHI logged to browser console)
+> 2. Compilation & Runtime Bugs (`@onclick="Acknowledge(issue)"` invoking during render, null-forgiving `issues!`)
+> 3. Lifecycle & HTTP Best Practices (`async void OnInitialized`, mutating shared `Http.DefaultRequestHeaders`, `OnParametersSetAsync`, `Uri.EscapeDataString`, error handling)
+> 4. Architecture & UX (client-only `Acknowledge` without backend persistence or audit log, missing error/empty states)
+>
+> Include a brief "Why it matters" explanation and concrete corrected code snippets for each category, plus a clean refactored version of the component at the end.
+
+### Why (Engineering Rationale)
+- **Complete context:** Since the Part B snippet is not part of the repository, embedding it directly in the prompt ensures accurate, grounded analysis.
+- **Security-first framing:** Treating client-side credentials and browser console PHI logs as critical defects reflects healthcare/compliance standards (HIPAA/PHI).
+- **Verified refactor:** Producing a refactored `.NET 8` Razor component with zero warnings/errors confirms that the proposed fixes are practical and idiomatic, not just theoretical.
+
+### Outcome & Verification
+- File created: `docs/02-blazor-code-review.md` (+311 lines)[span_1](start_span)[span_1](end_span).
+- All four issue categories documented with "Why it matters" explanations, targeted fixes, and a complete refactored component covering cancellation, idempotent backend acknowledgement contracts, and accessible UI states.
+- The refactored Razor example compiled under .NET 8 with **zero warnings or errors**[span_2](start_span)[span_2](end_span).
