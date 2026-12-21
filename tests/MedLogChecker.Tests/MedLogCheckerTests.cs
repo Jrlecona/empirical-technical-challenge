@@ -94,14 +94,115 @@ public class MedLogCheckerTests
     [Theory]
     [InlineData(2, 1)]
     [InlineData(1, 2)]
-    public void Baseline_AllowsManyToManyMatches(int doseCount, int administrationCount)
+    public void OneToOne_ReportsTheUnmatchedDoseOrAdministration(int doseCount, int administrationCount)
     {
         var schedule = Enumerable.Range(0, doseCount)
             .Select(i => new ScheduledDose("R1", "Lithium 300mg", T(8).AddMinutes(i * 30)));
         var log = Enumerable.Range(0, administrationCount)
             .Select(i => new Administration("R1", "Lithium 300mg", T(8).AddMinutes(i * 30), "S7"));
 
+        var expectedType = doseCount > administrationCount ? "Missed" : "Unscheduled";
+        Assert.Equal(new[] { new Issue(expectedType, "R1", "Lithium 300mg", T(8, 30)) },
+            MedLogChecker.Check(schedule, log));
+    }
+
+    [Fact]
+    public void Sample3_ExtraAdministrationIsUnscheduled()
+    {
+        ScheduledDose[] schedule = [new("R4", "Buprenorphine 8mg", T(8))];
+        Administration[] log =
+        [
+            new("R4", "Buprenorphine 8mg", T(8), "S7"),
+            new("R4", "Buprenorphine 8mg", T(8, 10), "S3"),
+        ];
+
+        Assert.Equal(new[] { new Issue("Unscheduled", "R4", "Buprenorphine 8mg", T(8, 10)) },
+            MedLogChecker.Check(schedule, log));
+    }
+
+    [Fact]
+    public void CloseDoses_SingleAdministrationMatchesEarlierDoseEvenIfLaterDoseIsCloser()
+    {
+        ScheduledDose[] schedule =
+        [
+            new("R4", "Buprenorphine 8mg", T(8, 30)),
+            new("R4", "Buprenorphine 8mg", T(8)),
+        ];
+        Administration[] log = [new("R4", "Buprenorphine 8mg", T(8, 30), "S7")];
+
+        Assert.Equal(new[] { new Issue("Missed", "R4", "Buprenorphine 8mg", T(8, 30)) },
+            MedLogChecker.Check(schedule, log));
+    }
+
+    [Fact]
+    public void CompetingBoundaryAdministrations_MatchesEarliestAndReportsLaterOne()
+    {
+        ScheduledDose[] schedule = [new("R4", "Buprenorphine 8mg", T(8))];
+        Administration[] log =
+        [
+            new("R4", "Buprenorphine 8mg", T(9), "S3"),
+            new("R4", "Buprenorphine 8mg", T(7), "S7"),
+        ];
+
+        Assert.Equal(new[] { new Issue("Unscheduled", "R4", "Buprenorphine 8mg", T(9)) },
+            MedLogChecker.Check(schedule, log));
+    }
+
+    [Fact]
+    public void GreedyMatching_UsesEarliestAdministrationRatherThanClosest()
+    {
+        ScheduledDose[] schedule =
+        [
+            new("R1", "Lithium 300mg", T(9)),
+            new("R1", "Lithium 300mg", T(8)),
+        ];
+        Administration[] log =
+        [
+            new("R1", "Lithium 300mg", T(8), "S3"),
+            new("R1", "Lithium 300mg", T(7), "S7"),
+        ];
+
         Assert.Empty(MedLogChecker.Check(schedule, log));
+    }
+
+    [Fact]
+    public void TooEarlyAdministration_IsSkippedBeforeMatchingNextAdministration()
+    {
+        ScheduledDose[] schedule = [new("R1", "Lithium 300mg", T(8))];
+        Administration[] log =
+        [
+            new("R1", "Lithium 300mg", T(6, 59), "S7"),
+            new("R1", "Lithium 300mg", T(8), "S3"),
+        ];
+
+        Assert.Equal(new[] { new Issue("Unscheduled", "R1", "Lithium 300mg", T(6, 59)) },
+            MedLogChecker.Check(schedule, log));
+    }
+
+    [Fact]
+    public void MissedDose_DoesNotConsumeAdministrationNeededByLaterDose()
+    {
+        ScheduledDose[] schedule =
+        [
+            new("R1", "Lithium 300mg", T(8)),
+            new("R1", "Lithium 300mg", T(9)),
+        ];
+        Administration[] log = [new("R1", "Lithium 300mg", T(9, 1), "S7")];
+
+        Assert.Equal(new[] { new Issue("Missed", "R1", "Lithium 300mg", T(8)) },
+            MedLogChecker.Check(schedule, log));
+    }
+
+    [Theory]
+    [InlineData(2, 1, "Missed")]
+    [InlineData(1, 2, "Unscheduled")]
+    public void DuplicateEntries_AreMatchedOnlyOnce(int doseCount, int administrationCount, string issueType)
+    {
+        var schedule = Enumerable.Repeat(new ScheduledDose("R1", "Lithium 300mg", T(8)), doseCount);
+        var log = Enumerable.Repeat(new Administration("R1", "Lithium 300mg", T(8), "S7"), administrationCount);
+
+        Assert.Equal(new[] { new Issue(issueType, "R1", "Lithium 300mg", T(8)) },
+            MedLogChecker.Check(schedule, log));
     }
 
     [Theory]

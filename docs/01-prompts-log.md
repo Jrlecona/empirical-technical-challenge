@@ -36,3 +36,34 @@ This document tracks the prompts given to the AI coding agent (Codex), the ratio
 - `dotnet test`: **17 passed**.
 - `dotnet run --project src/MedLogChecker`: produced the three expected Sample 1 issues.
 - **Baseline complexity:** `O(S×L + I log I)` (with normalized strings and comparable timestamps; sorts by `At`, then ordinal `ResidentId`, preserving insertion order on full ties).
+
+---
+
+## Prompt 2 — Stretch Goal: 1-to-1 Greedy Chronological Matching (Iteration 2)
+
+**Context / Prerequisites:** Baseline (Iteration 1) committed with 17 passing tests.
+
+### Prompt
+> Read `AGENTS.md` and `specs/med-log-checker.spec.md`.
+>
+> Now implement **Iteration 2 (Stretch: 1-to-1 matching)** of `MedLogChecker.Check`:
+> - One administration can cover **at most one** scheduled dose (and vice versa).
+> - Group by `(ResidentId, Medication)`, sort chronologically by `ScheduledAt` / `GivenAt`, and apply greedy chronological matching within ±60 minutes inclusive.
+> - Keep the exact public signatures and ordering (`At`, then ordinal `ResidentId`).
+>
+> Update `tests/MedLogChecker.Tests/MedLogCheckerTests.cs` without breaking existing Iteration 1 tests, and add tests for:
+> - Sample 3 (R4 Buprenorphine 8mg scheduled 08:00, given 08:00 and 08:10 -> `Unscheduled` at 08:10)
+> - Two close scheduled doses covered by a single administration (verify only one dose is matched)
+> - Multiple administrations competing for one dose at the boundary (±60 min)
+>
+> Run `dotnet test` and `dotnet run --project src/MedLogChecker`, then summarize the matching strategy, time complexity, and trade-offs.
+
+### Why (Engineering Rationale)
+- **Clean evolution:** Implementing the 1-to-1 stretch goal in a separate commit proves how the codebase evolves cleanly without breaking public contracts or unrelated tests.
+- **Explicit algorithm & trade-offs:** Specifying grouped chronological greedy matching yields predictable, auditable behavior in `O(N log N)` time and `O(N)` space while transparently documenting the trade-off versus closest-distance matching.
+
+### Outcome & Verification
+- Files updated: `src/MedLogChecker/MedLogChecker.cs` (+39/-12), `tests/MedLogChecker.Tests/MedLogCheckerTests.cs` (+102/-1).
+- `dotnet test`: **25 passed** (added Sample 3, duplicate, and competition tests; updated only the two baseline expectations that relied on many-to-many matching).
+- `dotnet run --project src/MedLogChecker`: Sample 1 output remains exact.
+- **Complexity & behavior:** `O(N log N)` time, `O(N)` space; favors chronology over closest distance and preserves input order on equal timestamps.
